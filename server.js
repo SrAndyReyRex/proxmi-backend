@@ -4,13 +4,25 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const app = express();
+// Detrás de CloudFront hay 1 proxy: así req.ip es la IP real del visitante.
+if (process.env.TRUST_PROXY) {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY));
+}
+
 
 const PORT = process.env.PORT || 3000;
 
 // Permitir solicitudes desde el frontend local y desde la red local.
+const origenesPermitidos = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map(origen => origen.trim())
+  .filter(Boolean);
+
 app.use(cors({
-    origin: true
+  // Sin CORS_ORIGINS (desarrollo local) se mantiene el comportamiento actual.
+  origin: origenesPermitidos.length > 0 ? origenesPermitidos : true
 }));
+
 
 // Validar configuración de autenticación
 if (!process.env.JWT_SECRET) {
@@ -57,7 +69,10 @@ app.use('/api/visitas', visitaRoutes);
 // Rutas de imágenes
 app.use('/api/imagenes', imagenRoutes);
 
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+if ((process.env.STORAGE_DRIVER || 'local').toLowerCase() === 'local') {
+  app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+}
+
 // Ruta principal
 app.get('/', (req, res) => {
     res.send('¡Bienvenido al backend de Proxmi!');
@@ -95,11 +110,5 @@ app.use((err, req, res, next) => {
 
 // Escuchar en todas las interfaces de red
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(
-        `Servidor de Proxmi ejecutándose en http://localhost:${PORT}`
-    );
-
-    console.log(
-        `Servidor accesible desde la red local en http://192.168.1.13:${PORT}`
-    );
+  console.log(`Servidor de Proxmi ejecutándose en el puerto ${PORT}`);
 });
