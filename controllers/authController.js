@@ -17,6 +17,7 @@ const registrarUsuario = async (req, res) => {
             correo.trim() === '' ||
             typeof password !== 'string' ||
             password.length < 12 ||
+            Buffer.byteLength(password, 'utf8') > 72 ||
             typeof rol !== 'string' ||
             !['comprador', 'comercio'].includes(rol)
         ) {
@@ -37,8 +38,6 @@ const registrarUsuario = async (req, res) => {
             });
         }
 
-        // Generar el hash de la contraseña
-        const passwordHash = await bcrypt.hash(password, 12);
 
         // Obtener una conexión para ejecutar la transacción
         conexion = await pool.getConnection();
@@ -59,6 +58,8 @@ const registrarUsuario = async (req, res) => {
                     mensaje: 'No se puede registrar una cuenta con ese correo.'
                 });
             }
+            // Generar el hash después de comprobar que el correo está disponible
+            const passwordHash = await bcrypt.hash(password, 12);
 
             // Crear el usuario principal
             const [resultadoUsuario] = await conexion.execute(
@@ -147,7 +148,8 @@ const iniciarSesion = async (req, res) => {
             typeof correo !== 'string' ||
             correo.trim() === '' ||
             typeof password !== 'string' ||
-            password.length === 0
+            password.length === 0 ||
+            Buffer.byteLength(password, 'utf8') > 72
         ) {
             return res.status(400).json({
                 mensaje: 'Debes proporcionar el correo y la contraseña.'
@@ -200,7 +202,7 @@ const iniciarSesion = async (req, res) => {
             },
             process.env.JWT_SECRET,
             {
-                expiresIn: '1h',
+                expiresIn: process.env.JWT_EXPIRES_IN || '1h',
                 algorithm: 'HS256'
             }
         );

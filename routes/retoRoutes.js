@@ -1,5 +1,3 @@
-
-
 const express = require('express');
 const router = express.Router();
 
@@ -10,7 +8,8 @@ const {
 
 const {
     crearReto,
-    obtenerRetosDisponibles
+    obtenerRetosDisponibles,
+    obtenerRetosComercio
 } = require('../controllers/retoController');
 
 // Consultar retos disponibles
@@ -19,6 +18,14 @@ router.get(
     verificarToken,
     permitirRoles('comprador'),
     obtenerRetosDisponibles
+);
+
+// Consultar los retos propios del comercio
+router.get(
+    '/mis-retos',
+    verificarToken,
+    permitirRoles('comercio'),
+    obtenerRetosComercio
 );
 
 // Crear un reto (solo comercios)

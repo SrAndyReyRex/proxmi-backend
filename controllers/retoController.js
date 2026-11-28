@@ -191,7 +191,76 @@ const obtenerRetosDisponibles = async (req, res) => {
 };
 
 
+// Consultar los retos creados por el comercio autenticado
+const obtenerRetosComercio = async (req, res) => {
+    try {
+        const [comercios] = await pool.execute(
+            `SELECT idTienda
+             FROM Comercio
+             WHERE idUsuario = ?
+               AND estado = TRUE`,
+            [req.usuario.idUsuario]
+        );
+
+        if (comercios.length === 0) {
+            return res.status(403).json({
+                mensaje: 'No tienes una tienda activa asociada a tu cuenta.'
+            });
+        }
+
+        const idTienda = comercios[0].idTienda;
+
+        const [retos] = await pool.execute(
+    `SELECT
+        r.idReto,
+        r.idTienda,
+        r.titulo,
+        r.descripcion,
+        r.distanciaKm,
+        r.categoriaDistancia,
+        r.fechaInicio,
+        r.fechaFin,
+        r.estado,
+
+        re.idRecompensa,
+        re.nombre AS nombreRecompensa,
+        re.tipo AS tipoRecompensa,
+        re.valorDescuento,
+        re.vigenciaDias,
+        re.estado AS estadoRecompensa
+
+     FROM Reto r
+
+     LEFT JOIN Recompensa re
+        ON r.idReto = re.idReto
+
+     WHERE r.idTienda = ?
+
+     ORDER BY r.fechaInicio DESC`,
+    [idTienda]
+);
+
+        return res.status(200).json({
+            mensaje: 'Retos del comercio consultados correctamente.',
+            total: retos.length,
+            retos
+        });
+
+    } catch (error) {
+        console.error(
+            'Error al consultar los retos del comercio:',
+            error.message
+        );
+
+        return res.status(500).json({
+            mensaje: 'Error interno al consultar los retos del comercio.'
+        });
+    }
+};
+
+
 module.exports = {
     crearReto,
-    obtenerRetosDisponibles
+    obtenerRetosDisponibles,
+    obtenerRetosComercio
 };

@@ -9,6 +9,7 @@ const {
 
 const {
     obtenerPerfilComprador,
+    actualizarPerfilComprador,
     actualizarMetaPasos
 } = require('../controllers/compradorController');
 
@@ -18,6 +19,14 @@ router.get(
     verificarToken,
     permitirRoles('comprador'),
     obtenerPerfilComprador
+);
+
+// Actualizar nombre y correo del comprador
+router.put(
+    '/perfil',
+    verificarToken,
+    permitirRoles('comprador'),
+    actualizarPerfilComprador
 );
 
 // Actualizar meta diaria de pasos

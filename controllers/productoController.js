@@ -1,10 +1,9 @@
 const pool = require('../config/db');
 
 // Consultar todos los productos
+
 const obtenerProductos = async (req, res) => {
     try {
-        const { estado } = req.query;
-
         let sql = `
             SELECT
                 idProducto,
@@ -20,17 +19,32 @@ const obtenerProductos = async (req, res) => {
 
         const parametros = [];
 
-        // Filtrar por estado si el usuario lo solicita
-        if (estado !== undefined) {
-            if (estado !== 'true' && estado !== 'false') {
-                return res.status(400).json({
-                    mensaje: 'El parámetro estado debe ser true o false.'
+        // Si es un comercio, consultar únicamente sus productos
+        if (req.usuario && req.usuario.rol === 'comercio') {
+
+            const [comercios] = await pool.execute(
+                `SELECT idTienda
+                 FROM Comercio
+                 WHERE idUsuario = ?
+                   AND estado = TRUE`,
+                [req.usuario.idUsuario]
+            );
+
+            if (comercios.length === 0) {
+                return res.status(403).json({
+                    mensaje: 'No tienes una tienda activa asociada a tu cuenta.'
                 });
             }
 
-            sql += ' WHERE estado = ?';
-            parametros.push(estado === 'true' ? 1 : 0);
+            sql += ' WHERE idTienda = ?';
+            parametros.push(comercios[0].idTienda);
+
+        } else {
+            // Visitantes y compradores solo ven productos activos
+            sql += ' WHERE estado = TRUE';
         }
+
+        sql += ' ORDER BY idProducto DESC';
 
         const [productos] = await pool.execute(sql, parametros);
 
@@ -52,40 +66,58 @@ const obtenerProductos = async (req, res) => {
 // Consultar un producto por su identificador
 const obtenerProductoPorId = async (req, res) => {
     try {
-        // 1. Obtener el ID de la URL
         const idProducto = Number(req.params.id);
 
-        // 2. Validar el identificador
         if (!Number.isInteger(idProducto) || idProducto <= 0) {
             return res.status(400).json({
                 mensaje: 'El identificador debe ser un entero positivo.'
             });
         }
 
-        // 3. Buscar el producto en MySQL
-        const [productos] = await pool.execute(
-            `SELECT
-                idProducto,
-                idTienda,
-                nombre,
-                descripcion,
-                categoria,
-                precio,
-                stock,
-                estado
-             FROM Producto
-             WHERE idProducto = ?`,
-            [idProducto]
-        );
+        let sql = `
+            SELECT
+                p.idProducto,
+                p.idTienda,
+                p.nombre,
+                p.descripcion,
+                p.categoria,
+                p.precio,
+                p.stock,
+                p.estado
+            FROM Producto p
+        `;
 
-        // 4. Comprobar si existe
+        const parametros = [idProducto];
+
+        // Si es un comercio, limitar la consulta a su propia tienda
+        if (req.usuario && req.usuario.rol === 'comercio') {
+
+            sql += `
+                INNER JOIN Comercio c
+                    ON p.idTienda = c.idTienda
+                WHERE p.idProducto = ?
+                  AND c.idUsuario = ?
+                  AND c.estado = TRUE
+            `;
+
+            parametros.push(req.usuario.idUsuario);
+
+        } else {
+            // Visitantes y compradores solo pueden consultar activos
+            sql += `
+                WHERE p.idProducto = ?
+                  AND p.estado = TRUE
+            `;
+        }
+
+        const [productos] = await pool.execute(sql, parametros);
+
         if (productos.length === 0) {
             return res.status(404).json({
                 mensaje: 'No se encontró el producto solicitado.'
             });
         }
 
-        // 5. Devolver el producto
         return res.status(200).json({
             mensaje: 'Producto consultado correctamente.',
             producto: productos[0]
@@ -378,7 +410,6 @@ const actualizarProducto = async (req, res) => {
         });
     }
 };
-
 
 // Desactivar un producto (eliminación lógica)
 const desactivarProducto = async (req, res) => {

@@ -11,12 +11,22 @@ const {
 
 const {
     verificarToken,
+    verificarTokenOpcional,
     permitirRoles
 } = require('../middlewares/authMiddleware');
 
-// Consultar productos: rutas públicas
-router.get('/', obtenerProductos);
-router.get('/:id', obtenerProductoPorId);
+// Consultar productos según el usuario que realiza la petición
+router.get(
+    '/',
+    verificarTokenOpcional,
+    obtenerProductos
+);
+
+router.get(
+    '/:id',
+    verificarTokenOpcional,
+    obtenerProductoPorId
+);
 
 // Crear productos: solo comercios autenticados
 router.post(

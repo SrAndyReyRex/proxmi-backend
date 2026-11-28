@@ -1,3 +1,4 @@
+
 const express = require('express');
 const router = express.Router();
 
@@ -8,6 +9,7 @@ const {
 
 const {
     registrarActividadDiaria,
+    registrarDistanciaGPS,
     obtenerHistorialActividades
 } = require('../controllers/actividadController');
 
@@ -17,6 +19,14 @@ router.post(
     verificarToken,
     permitirRoles('comprador'),
     registrarActividadDiaria
+);
+
+// Registrar distancia obtenida mediante GPS
+router.post(
+    '/gps',
+    verificarToken,
+    permitirRoles('comprador'),
+    registrarDistanciaGPS
 );
 
 // Consultar historial de actividades
